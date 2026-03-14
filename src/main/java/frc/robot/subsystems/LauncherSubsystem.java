@@ -5,6 +5,8 @@ import com.revrobotics.spark.SparkMax;
 
 import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
+import edu.wpi.first.wpilibj2.command.Command;
+import edu.wpi.first.wpilibj2.command.Commands;
 
 public class LauncherSubsystem extends SubsystemBase {
     private static final int SHOOTER_CAN_ID = 14;
@@ -43,8 +45,21 @@ public class LauncherSubsystem extends SubsystemBase {
         intakeMotor.set(intakeOutput);
     }
 
+    public void shoot(double speed) {
+        shooterMotor.set(speed);
+        intakeMotor.set(-speed);
+    }
+
     public void stop() {
         shooterMotor.set(0.0);
         intakeMotor.set(0.0);
+    }
+
+    public Command fireForSeconds(double speed, double seconds) {
+        return Commands.startEnd(
+            () -> shoot(speed),
+            () -> stop(),
+            this
+        ).withTimeout(seconds);
     }
 }

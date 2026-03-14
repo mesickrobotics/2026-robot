@@ -10,6 +10,7 @@ import com.ctre.phoenix6.swerve.SwerveModule.DriveRequestType;
 import com.ctre.phoenix6.swerve.SwerveRequest;
 
 import edu.wpi.first.math.geometry.Rotation2d;
+import edu.wpi.first.math.filter.SlewRateLimiter;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.Commands;
 import edu.wpi.first.wpilibj2.command.RunCommand;
@@ -40,6 +41,10 @@ public class RobotContainer {
 
     private final LauncherSubsystem launcher = new LauncherSubsystem();
 
+    private final SlewRateLimiter xLimiter = new SlewRateLimiter(2.0);      //Provide functions to limit the max control voltage change to reduce jerkiness of control
+    private final SlewRateLimiter yLimiter = new SlewRateLimiter(2.0);
+    private final SlewRateLimiter rotLimiter = new SlewRateLimiter(3.0);
+    
     public RobotContainer() {
         configureBindings();
 
@@ -102,13 +107,15 @@ public class RobotContainer {
             // Reset our field centric heading to match the robot
             // facing away from our alliance station wall (0 deg).
             drivetrain.runOnce(() -> drivetrain.seedFieldCentric(Rotation2d.kZero)),
+            //Fire the launcher
+            launcher.fireForSeconds(1.0, 5),
             // Then slowly drive forward (away from us) for 3 seconds.
             drivetrain.applyRequest(() ->
                 drive.withVelocityX((MaxSpeed * 0.5))
                     .withVelocityY(0)
                     .withRotationalRate(0)
             )
-            .withTimeout(3.0),
+            .withTimeout(2.0),
             // Finally idle for the rest of auton
             drivetrain.applyRequest(() -> idle)
         );
