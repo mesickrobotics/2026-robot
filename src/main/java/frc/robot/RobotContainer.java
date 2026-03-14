@@ -10,6 +10,7 @@ import com.ctre.phoenix6.swerve.SwerveModule.DriveRequestType;
 import com.ctre.phoenix6.swerve.SwerveRequest;
 
 import edu.wpi.first.math.geometry.Rotation2d;
+import edu.wpi.first.math.util.Units;
 import edu.wpi.first.math.filter.SlewRateLimiter;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.Commands;
@@ -30,6 +31,8 @@ public class RobotContainer {
     private final SwerveRequest.FieldCentric drive = new SwerveRequest.FieldCentric()
             .withDeadband(MaxSpeed * 0.1).withRotationalDeadband(MaxAngularRate * 0.1) // Add a 10% deadband
             .withDriveRequestType(DriveRequestType.OpenLoopVoltage); // Use open-loop control for drive motors
+    private final SwerveRequest.FieldCentric autoDrive = new SwerveRequest.FieldCentric()
+            .withDriveRequestType(DriveRequestType.Velocity);   //In auton, use closed-loop control for more precise behaviour
     private final SwerveRequest.SwerveDriveBrake brake = new SwerveRequest.SwerveDriveBrake();
     private final SwerveRequest.PointWheelsAt point = new SwerveRequest.PointWheelsAt();
 
@@ -99,6 +102,46 @@ public class RobotContainer {
 
         drivetrain.registerTelemetry(logger::telemeterize);
     }
+
+    private Command driveFeetX(double feet, double speedAbs) {
+
+        var startPose = drivetrain.getState().Pose;
+
+        double targetMeters = Units.feetToMeters(Math.abs(feet));
+        double speed = Math.copySign(speedAbs, feet);
+
+        return drivetrain.applyRequest(() ->
+                autoDrive.withVelocityX(speed)
+                    .withVelocityY(0)
+                    .withRotationalRate(0)
+            )
+            .until(() -> {
+                var pose = drivetrain.getState().Pose;
+                double dx = pose.getX() - startPose.getX();
+                return Math.abs(dx) >= targetMeters;
+            });
+    }
+
+    private Command driveFeetY(double feet, double speedAbs) {
+
+        var startPose = drivetrain.getState().Pose;
+
+        double targetMeters = Units.feetToMeters(Math.abs(feet));
+        double speed = Math.copySign(speedAbs, feet);
+
+        return drivetrain.applyRequest(() ->
+                autoDrive.withVelocityX(0)
+                    .withVelocityY(speed)
+                    .withRotationalRate(0)
+            )
+            .until(() -> {
+                var pose = drivetrain.getState().Pose;
+                double dy = pose.getY() - startPose.getY();
+                return Math.abs(dy) >= targetMeters;
+            });
+    }
+
+
 
     public Command getAutonomousCommand() {
         // Simple drive forward auton
